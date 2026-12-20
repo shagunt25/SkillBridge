@@ -9,6 +9,10 @@ import {
 import { subscribeToSlowRequests } from "@/api/client"
 import { AuthProvider, ProtectedRoute } from "@/context/AuthContext"
 import { Toaster } from "@/components/ui/sonner"
+import LoginPage from "@/pages/auth/LoginPage"
+import SignupPage from "@/pages/auth/SignupPage"
+import VerifyEmailPage from "@/pages/auth/VerifyEmailPage"
+import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage"
 
 const ROUTE_TITLES: Record<string, string> = {
   "/login": "Login",
@@ -83,18 +87,6 @@ function PlaceholderPage({
   )
 }
 
-const publicPages: Array<{
-  path: string
-  title: string
-  description: string
-}> = [
-  { path: "/login", title: "Login", description: "Login foundation route." },
-  { path: "/signup", title: "Sign Up", description: "Sign-up foundation route." },
-  { path: "/verify-email", title: "Verify Email", description: "Email verification foundation route." },
-  { path: "/forgot-password", title: "Forgot Password", description: "Password recovery foundation route." },
-  { path: "/reset-password", title: "Reset Password", description: "Password reset foundation route." },
-]
-
 const protectedPages: Array<{
   path: string
   title: string
@@ -113,13 +105,11 @@ export function App() {
     <AuthProvider>
       <Routes>
         <Route element={<AppShell />}>
-          {publicPages.map((page) => (
-            <Route
-              key={page.path}
-              path={page.path}
-              element={<PlaceholderPage title={page.title} description={page.description} />}
-            />
-          ))}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ForgotPasswordPage />} />
           <Route element={<ProtectedRoute />}>
             {protectedPages.map((page) => (
               <Route
