@@ -7,17 +7,19 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { Navigate, Outlet, useLocation } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 
 import { setUnauthorizedHandler } from "@/api/client"
-import { usersApi } from "@/api/endpoints"
+import { authApi, usersApi } from "@/api/endpoints"
 import type { UserResponse } from "@/types/contracts"
 
 interface AuthContextValue {
   user: UserResponse | null
   isLoading: boolean
+  isAuthenticated: boolean
   refreshUser: () => Promise<UserResponse | null>
   clearUser: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -29,6 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearUser = useCallback(() => {
     setUser(null)
   }, [])
+
+  const navigate = useNavigate()
 
   const refreshUser = useCallback(async () => {
     setIsLoading(true)
@@ -54,9 +58,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(undefined)
   }, [clearUser])
 
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } finally {
+      setUser(null)
+      navigate("/")
+    }
+  }, [navigate])
+
   const value = useMemo(
-    () => ({ user, isLoading, refreshUser, clearUser }),
-    [user, isLoading, refreshUser, clearUser],
+    () => ({
+      user,
+      isLoading,
+      isAuthenticated: Boolean(user),
+      refreshUser,
+      clearUser,
+      logout,
+    }),
+    [user, isLoading, refreshUser, clearUser, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
@@ -68,23 +88,4 @@ export function useAuth() {
     throw new Error("useAuth must be used within AuthProvider")
   }
   return context
-}
-
-export function ProtectedRoute() {
-  const { user, isLoading } = useAuth()
-  const location = useLocation()
-
-  if (isLoading) {
-    return (
-      <main id="main-content" tabIndex={-1} aria-busy="true">
-        <p role="status">Checking your session...</p>
-      </main>
-    )
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace state={{ from: location }} />
-  }
-
-  return <Outlet />
 }

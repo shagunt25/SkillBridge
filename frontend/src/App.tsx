@@ -6,9 +6,16 @@ import {
   useLocation,
 } from "react-router-dom"
 
-import { AuthProvider, ProtectedRoute } from "@/context/AuthContext"
+import { AuthProvider } from "@/context/AuthContext"
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute"
 import { GlassToastProvider } from "@/components/motion/GlassToastProvider"
 import { HexPhosphorCanvas } from "@/components/background/HexPhosphorCanvas"
+import LoginPage from "@/pages/auth/LoginPage"
+import SignupPage from "@/pages/auth/SignupPage"
+import VerifyEmailPage from "@/pages/auth/VerifyEmailPage"
+import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage"
+import ResetPasswordPage from "@/pages/auth/ResetPasswordPage"
+import { NotFoundPage } from "@/pages/NotFoundPage"
 
 const ROUTE_TITLES: Record<string, string> = {
   "/login": "Login",
@@ -49,7 +56,6 @@ function AppShell() {
       </a>
       <RouteFocusManager />
       <Outlet />
-      <GlassToastProvider />
     </>
   )
 }
@@ -69,18 +75,6 @@ function PlaceholderPage({
   )
 }
 
-const publicPages: Array<{
-  path: string
-  title: string
-  description: string
-}> = [
-  { path: "/login", title: "Login", description: "Login foundation route." },
-  { path: "/signup", title: "Sign Up", description: "Sign-up foundation route." },
-  { path: "/verify-email", title: "Verify Email", description: "Email verification foundation route." },
-  { path: "/forgot-password", title: "Forgot Password", description: "Password recovery foundation route." },
-  { path: "/reset-password", title: "Reset Password", description: "Password reset foundation route." },
-]
-
 const protectedPages: Array<{
   path: string
   title: string
@@ -97,15 +91,14 @@ const protectedPages: Array<{
 export function App() {
   return (
     <AuthProvider>
+      <GlassToastProvider />
       <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<AppShell />}>
-          {publicPages.map((page) => (
-            <Route
-              key={page.path}
-              path={page.path}
-              element={<PlaceholderPage title={page.title} description={page.description} />}
-            />
-          ))}
           <Route element={<ProtectedRoute />}>
             {protectedPages.map((page) => (
               <Route
@@ -116,7 +109,7 @@ export function App() {
             ))}
           </Route>
           <Route path="/" element={<PlaceholderPage title="SkillBridge" description="Career intelligence foundation." />} />
-          <Route path="*" element={<PlaceholderPage title="Page Not Found" description="The requested page does not exist." />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </AuthProvider>
