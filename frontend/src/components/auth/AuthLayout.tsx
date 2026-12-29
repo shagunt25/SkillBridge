@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react"
 import { Link } from "react-router-dom"
+import { HexPhosphorCanvas } from "@/components/background/HexPhosphorCanvas"
 
 interface AuthLayoutProps {
   title: string
@@ -116,9 +117,6 @@ export function AuthLayout({
     event.preventDefault()
     setIsLocked(false)
     setIsHovered(false)
-    if (cardRef.current?.contains(document.activeElement)) {
-      (document.activeElement as HTMLElement | null)?.blur()
-    }
   }
 
   return (
@@ -128,6 +126,7 @@ export function AuthLayout({
       onPointerMove={updateStagePointer}
       onPointerLeave={handlePointerLeave}
     >
+      <HexPhosphorCanvas />
       <div className="auth-grid" aria-hidden="true" />
       <div className="auth-spotlight" aria-hidden="true" />
       <main id="main-content" tabIndex={-1} className="auth-content">

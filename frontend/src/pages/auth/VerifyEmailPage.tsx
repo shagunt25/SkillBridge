@@ -23,7 +23,7 @@ export default function VerifyEmailPage() {
     try {
       await authApi.verifyEmail({ email: email.trim(), otp })
       toast.success("Email verified.")
-      navigate("/login")
+      navigate("/onboarding")
     } catch (error) {
       toast.error(getApiError(error).message)
     } finally {

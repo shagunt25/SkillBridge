@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import {
   Outlet,
   Route,
@@ -6,13 +6,9 @@ import {
   useLocation,
 } from "react-router-dom"
 
-import { subscribeToSlowRequests } from "@/api/client"
 import { AuthProvider, ProtectedRoute } from "@/context/AuthContext"
-import { Toaster } from "@/components/ui/sonner"
-import LoginPage from "@/pages/auth/LoginPage"
-import SignupPage from "@/pages/auth/SignupPage"
-import VerifyEmailPage from "@/pages/auth/VerifyEmailPage"
-import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage"
+import { GlassToastProvider } from "@/components/motion/GlassToastProvider"
+import { HexPhosphorCanvas } from "@/components/background/HexPhosphorCanvas"
 
 const ROUTE_TITLES: Record<string, string> = {
   "/login": "Login",
@@ -26,13 +22,14 @@ const ROUTE_TITLES: Record<string, string> = {
   "/gap-analysis": "Gap Analysis",
   "/roadmap": "Roadmap",
   "/account": "Account & Security",
+  "/": "SkillBridge",
 }
 
 function RouteFocusManager() {
   const location = useLocation()
 
   useEffect(() => {
-    const title = ROUTE_TITLES[location.pathname] ?? "Page"
+    const title = ROUTE_TITLES[location.pathname] ?? "Page Not Found"
     document.title = `${title} - SkillBridge`
     const frame = window.requestAnimationFrame(() => {
       document.querySelector<HTMLElement>("#main-content")?.focus()
@@ -44,30 +41,15 @@ function RouteFocusManager() {
 }
 
 function AppShell() {
-  const [slowRequestActive, setSlowRequestActive] = useState(false)
-
-  useEffect(() => {
-    const unsubscribe = subscribeToSlowRequests(() => {
-      setSlowRequestActive(true)
-      window.setTimeout(() => setSlowRequestActive(false), 5_000)
-    })
-
-    return unsubscribe
-  }, [])
-
   return (
     <>
+      <HexPhosphorCanvas />
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
       <RouteFocusManager />
-      {slowRequestActive ? (
-        <div className="request-status" role="status" aria-live="polite">
-          Waking up the server or analyzing with AI...
-        </div>
-      ) : null}
       <Outlet />
-      <Toaster />
+      <GlassToastProvider />
     </>
   )
 }
@@ -87,6 +69,18 @@ function PlaceholderPage({
   )
 }
 
+const publicPages: Array<{
+  path: string
+  title: string
+  description: string
+}> = [
+  { path: "/login", title: "Login", description: "Login foundation route." },
+  { path: "/signup", title: "Sign Up", description: "Sign-up foundation route." },
+  { path: "/verify-email", title: "Verify Email", description: "Email verification foundation route." },
+  { path: "/forgot-password", title: "Forgot Password", description: "Password recovery foundation route." },
+  { path: "/reset-password", title: "Reset Password", description: "Password reset foundation route." },
+]
+
 const protectedPages: Array<{
   path: string
   title: string
@@ -105,11 +99,13 @@ export function App() {
     <AuthProvider>
       <Routes>
         <Route element={<AppShell />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ForgotPasswordPage />} />
+          {publicPages.map((page) => (
+            <Route
+              key={page.path}
+              path={page.path}
+              element={<PlaceholderPage title={page.title} description={page.description} />}
+            />
+          ))}
           <Route element={<ProtectedRoute />}>
             {protectedPages.map((page) => (
               <Route

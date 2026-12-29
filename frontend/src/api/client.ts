@@ -1,19 +1,5 @@
-import axios, {
-  AxiosError,
-  type InternalAxiosRequestConfig,
-} from "axios"
-
-export interface FastApiValidationError {
-  loc: Array<string | number>
-  msg: string
-  type: string
-}
-
-export interface NormalizedApiError {
-  status?: number
-  message: string
-  details: string[]
-}
+import axios, { type InternalAxiosRequestConfig } from "axios"
+import { normalizeApiError as normalizeApiErrorText } from "@/lib/apiError"
 
 export interface SlowRequestEvent {
   url: string
@@ -22,11 +8,14 @@ export interface SlowRequestEvent {
 
 type UnauthorizedHandler = () => void
 type SlowRequestListener = (event: SlowRequestEvent) => void
+export const STANDARD_REQUEST_TIMEOUT_MS = 15_000
+export const AI_PDF_REQUEST_TIMEOUT_MS = 90_000
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? ""
 const LONG_RUNNING_ROUTE =
   /\/api\/(resume\/upload|target\/(career|job)|analysis\/prioritized-skills|roadmap\/generate)$/
 const PUBLIC_AUTH_PATHS = [
+  "/",
   "/login",
   "/signup",
   "/verify-email",
@@ -36,13 +25,15 @@ const PUBLIC_AUTH_PATHS = [
 
 export const api = axios.create({
   baseURL,
-  timeout: 15_000,
+  timeout: STANDARD_REQUEST_TIMEOUT_MS,
   withCredentials: true,
 })
 
 let unauthorizedHandler: UnauthorizedHandler | undefined
 const slowRequestListeners = new Set<SlowRequestListener>()
+const slowRequestSettledListeners = new Set<() => void>()
 const slowRequestTimers = new WeakMap<InternalAxiosRequestConfig, number>()
+const slowRequestActive = new WeakSet<InternalAxiosRequestConfig>()
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | undefined) {
   unauthorizedHandler = handler
@@ -55,61 +46,48 @@ export function subscribeToSlowRequests(listener: SlowRequestListener) {
   }
 }
 
-export function normalizeApiError(error: unknown): NormalizedApiError {
-  if (axios.isAxiosError(error)) {
-    const axiosError = error as AxiosError<{
-      detail?: string | FastApiValidationError[]
-    }>
-    const status = axiosError.response?.status
-    const detail = axiosError.response?.data?.detail
+export function onSlowRequest(listener: SlowRequestListener) {
+  return subscribeToSlowRequests(listener)
+}
 
-    if (typeof detail === "string") {
-      return { status, message: detail, details: [detail] }
-    }
-
-    if (Array.isArray(detail)) {
-      const details = detail.map((item) => item.msg || "Invalid request.")
-      return {
-        status,
-        message: details.join(" "),
-        details,
-      }
-    }
-
-    if (axiosError.code === "ECONNABORTED") {
-      return {
-        status,
-        message: "The request timed out. Please try again.",
-        details: ["The request timed out. Please try again."],
-      }
-    }
-
-    if (!axiosError.response) {
-      return {
-        status,
-        message: "Unable to reach the server. Check your connection and try again.",
-        details: ["Unable to reach the server. Check your connection and try again."],
-      }
-    }
+export function onSlowRequestSettled(listener: () => void) {
+  slowRequestSettledListeners.add(listener)
+  return () => {
+    slowRequestSettledListeners.delete(listener)
   }
+}
 
-  return {
-    message: "An unexpected error occurred.",
-    details: ["An unexpected error occurred."],
+function settleSlowRequest(config: InternalAxiosRequestConfig | undefined) {
+  if (!config) return
+  const timer = slowRequestTimers.get(config)
+  if (timer !== undefined) {
+    window.clearTimeout(timer)
+    slowRequestTimers.delete(config)
   }
+  if (slowRequestActive.has(config)) {
+    slowRequestActive.delete(config)
+    slowRequestSettledListeners.forEach((listener) => listener())
+  }
+}
+
+export function normalizeApiError(error: unknown): { status?: number; message: string; details: string[] } {
+  const message = normalizeApiErrorText(error)
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return { status, message, details: [message] }
 }
 
 api.interceptors.request.use((config) => {
   if (config.url && LONG_RUNNING_ROUTE.test(config.url)) {
-    config.timeout = 90_000
+    config.timeout = AI_PDF_REQUEST_TIMEOUT_MS
   } else {
-    config.timeout = 15_000
+    config.timeout = STANDARD_REQUEST_TIMEOUT_MS
   }
 
   const startedAt = Date.now()
   const timer = window.setTimeout(() => {
     const url = config.url ?? ""
     const event = { url, durationMs: Date.now() - startedAt }
+    slowRequestActive.add(config)
     slowRequestListeners.forEach((listener) => listener(event))
   }, 3_000)
 
@@ -120,23 +98,13 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => {
     const config = response.config as InternalAxiosRequestConfig
-    const timer = slowRequestTimers.get(config)
-    if (timer !== undefined) {
-      window.clearTimeout(timer)
-      slowRequestTimers.delete(config)
-    }
+    settleSlowRequest(config)
     return response
   },
   (error: unknown) => {
     if (axios.isAxiosError(error)) {
       const config = error.config as InternalAxiosRequestConfig | undefined
-      if (config) {
-        const timer = slowRequestTimers.get(config)
-        if (timer !== undefined) {
-          window.clearTimeout(timer)
-          slowRequestTimers.delete(config)
-        }
-      }
+      settleSlowRequest(config)
 
       const status = error.response?.status
       if (status === 401) {

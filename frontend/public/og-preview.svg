@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#05070C"/>
+  <rect x="60" y="60" width="1080" height="510" rx="24" fill="#0B0F19" stroke="#FFFFFF" stroke-opacity=".10"/>
+  <rect x="120" y="150" width="960" height="330" rx="16" fill="#05070C" stroke="#3B82F6" stroke-opacity=".52"/>
+  <text x="600" y="292" fill="#F4F4F5" font-family="Geist, Arial, sans-serif" font-size="72" font-weight="750" text-anchor="middle" letter-spacing="-2">SkillBridge ↑</text>
+  <text x="600" y="356" fill="#A1A1AA" font-family="Geist, Arial, sans-serif" font-size="30" text-anchor="middle">Turn your resume into a clear path</text>
+</svg>
